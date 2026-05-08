@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>演唱會購票系統</title>
+    <style>
+        body { font-family: "Microsoft JhengHei", sans-serif; background-color: #f5f5f5; margin: 0; padding: 0; color: #333; }
+        .container { max-width: 480px; margin: 0 auto; background: #fff; min-height: 100vh; position: relative; padding-bottom: 80px; }
+        
+        /* 头部 */
+        .header { background: linear-gradient(135deg, #ff6ec4, #7873f5); padding: 20px; color: white; text-align: center; }
+        .header h1 { margin: 0; font-size: 20px; }
+        
+        /* 场次选择 */
+        .section { padding: 15px 20px; }
+        .section-title { font-size: 18px; font-weight: bold; margin-bottom: 15px; border-left: 4px solid #ff6ec4; padding-left: 10px; }
+        
+        .time-list { display: flex; flex-direction: column; gap: 10px; }
+        .time-item { border: 1px solid #ddd; padding: 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .time-item.active { border-color: #ff6ec4; background-color: #fff0f8; color: #d63384; }
+        .time-info div { font-size: 14px; }
+        .time-info .date { font-weight: bold; font-size: 16px; }
+        
+        /* 票档选择 */
+        .ticket-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .ticket-item { border: 1px solid #ddd; padding: 15px; border-radius: 8px; text-align: center; cursor: pointer; font-size: 14px; }
+        .ticket-item.active { border-color: #ff6ec4; background-color: #fff0f8; color: #d63384; font-weight: bold; }
+        .price { font-size: 18px; margin-top: 5px; }
+
+        /* 底部按钮 - 修改了居中样式 */
+        .footer { 
+            position: fixed; 
+            bottom: 0; 
+            width: 100%; 
+            max-width: 480px; 
+            padding: 15px 20px; 
+            background: #fff; 
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1); 
+            /* 新增：Flex布局实现居中 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+        }
+
+        /* 提交按钮 - 修改了宽度样式 */
+        .submit-btn { 
+            /* 修改：不再强制100%宽度，改为自适应 */
+            width: 90%; 
+            max-width: 300px; /* 限制最大宽度，防止太宽 */
+            
+            background: #ff6ec4; 
+            color: white; 
+            border: none; 
+            padding: 15px; 
+            border-radius: 25px; 
+            font-size: 18px; 
+            font-weight: bold; 
+            cursor: pointer; 
+        }
+
+        /* 弹窗样式 */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 20px; border-radius: 10px; width: 85%; max-width: 320px; text-align: center; }
+        
+        /* 支付信息区域 */
+        .payment-box { background: #f9f9f9; padding: 15px; border-radius: 8px; margin: 15px 0; text-align: left; border: 1px dashed #ccc; }
+        .payment-row { margin-bottom: 10px; }
+        .payment-label { font-size: 12px; color: #666; }
+        .payment-value { font-size: 16px; font-weight: bold; color: #333; word-break: break-all; font-family: monospace; }
+        
+        /* 二维码图片样式 */
+        .qr-image { 
+            width: 150px; 
+            height: 150px; 
+            background-color: #eee; 
+            margin: 0 auto 10px auto; 
+            display: block;
+            border-radius: 8px;
+        }
+
+        .close-btn { background: #ddd; margin-top: 10px; width: 100%; color: #333; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>【烏魯木齊】山歌響起的地方 · 刀郎</h1>
+        <p>提前預約想看的場次和票檔</p>
+    </div>
+
+    <!-- 场次选择 -->
+    <div class="section">
+        <div class="section-title">預約想看場次</div>
+        <div class="time-list" id="timeList">
+            <!-- JS 渲染场次 -->
+        </div>
+    </div>
+
+    <!-- 票档选择 -->
+    <div class="section">
+        <div class="section-title">預約想看票檔</div>
+        <div class="ticket-grid" id="ticketList">
+            <!-- JS 渲染票档 -->
+        </div>
+    </div>
+
+    <div style="height: 80px;"></div> <!-- 占位 -->
+</div>
+
+<!-- 底部提交栏 -->
+<div style="text-align: center;">
+  <button class="submit-btn" onclick="openPaymentModal()">提交搶票預約</button>
+</div>
+
+<!-- 支付弹窗 -->
+<div class="modal" id="paymentModal">
+    <div class="modal-content">
+        <h3>選擇付款方式</h3>
+        <p id="selectedInfo" style="color: #d63384; font-size: 14px; margin-bottom: 10px; font-weight:bold;"></p>
+        
+        <!-- 方式选择 -->
+        <div style="margin-bottom: 15px; text-align: left;">
+            <label style="margin-right: 15px; cursor: pointer;">
+                <input type="radio" name="pay" value="bank" checked onchange="togglePaymentInfo()"> 銀行卡轉賬
+            </label>
+            <label style="cursor: pointer;">
+                <input type="radio" name="pay" value="fps" onchange="togglePaymentInfo()"> 轉數快 (FPS)
+            </label>
+        </div>
+
+        <!-- 动态显示的转账信息区域 -->
+        <div id="paymentDetails" class="payment-box">
+            <!-- JS 填充内容 -->
+        </div>
+
+        <button class="submit-btn" style="font-size: 14px; padding: 10px;" onclick="alert('請截圖保存憑證，並在下一頁上傳。')">確認並上傳憑證</button>
+        <button class="submit-btn close-btn" style="font-size: 14px; padding: 10px;" onclick="closePaymentModal()">取消</button>
+    </div>
+</div>
+
+<script>
+    // --- 模拟数据 ---
+    const sessions = [
+        { id: 1, date: "2025-10-04", day: "周六", time: "21:00" },
+        { id: 2, date: "2025-10-05", day: "周日", time: "21:00" },
+        { id: 3, date: "2025-10-11", day: "周六", time: "21:00" },
+        { id: 4, date: "2025-10-12", day: "周日", time: "21:00" }
+    ];
+
+    const tickets = [
+        { id: 1, type: "看台", price: 480 },
+        { id: 2, type: "看台", price: 680 },
+        { id: 3, type: "看台", price: 880 },
+        { id: 4, type: "内场", price: 1080 },
+        { id: 5, type: "内场", price: 1280 }
+    ];
+
+    // ==========================================
+    // ⬇️ 请在下方修改你的收款信息和图片路径 ⬇️
+    // ==========================================
+    const PAYMENT_INFO = {
+        bank: {
+            title: "銀行卡轉賬信息",
+            bankName: "香港上海匯豐銀行",
+            accName: "演出主辦方有限公司",
+            accNum: "004-123456-888"
+        },
+        fps: {
+            title: "轉數快 (FPS) 支付",
+            // 👇【修改这里】：把你的二维码图片文件名放在这里，例如 'images/fps.jpg'
+            qrCodeImage: "https://via.placeholder.com/150?text=FPS+QR+Code", 
+            identifier: "手机号: 91234567",
+            note: "請掃描二維碼或輸入手机号轉賬"
+        }
+    };
+
+    let selectedSession = null;
+    let selectedTicket = null;
+
+    // --- 渲染逻辑 ---
+    const timeListEl = document.getElementById('timeList');
+    sessions.forEach(session => {
+        const div = document.createElement('div');
+        div.className = 'time-item';
+        div.innerHTML = `
+            <div class="time-info">
+                <div class="date">${session.date} ${session.day}</div>
+                <div>${session.time}</div>
+            </div>
+            <div>預售</div>
+        `;
+        div.onclick = () => {
+            selectedSession = session;
+            document.querySelectorAll('.time-item').forEach(el => el.classList.remove('active'));
+            div.classList.add('active');
+        };
+        timeListEl.appendChild(div);
+    });
+
+    const ticketListEl = document.getElementById('ticketList');
+    tickets.forEach(ticket => {
+        const div = document.createElement('div');
+        div.className = 'ticket-item';
+        div.innerHTML = `
+            <div>${ticket.type}</div>
+            <div class="price">${ticket.price}元</div>
+        `;
+        div.onclick = () => {
+            selectedTicket = ticket;
+            document.querySelectorAll('.ticket-item').forEach(el => el.classList.remove('active'));
+            div.classList.add('active');
+        };
+        ticketListEl.appendChild(div);
+    });
+
+    // --- 弹窗与支付逻辑 ---
+    function openPaymentModal() {
+        if (!selectedSession || !selectedTicket) {
+            alert("請先選擇場次和票檔！");
+            return;
+        }
+        document.getElementById('selectedInfo').innerText = 
+            `${selectedSession.date} ${selectedSession.time} | ${selectedTicket.type} ${selectedTicket.price}元`;
+        
+        // 初始化默认显示银行转账信息
+        togglePaymentInfo(); 
+        
+        document.getElementById('paymentModal').style.display = 'flex';
+    }
+
+    function closePaymentModal() {
+        document.getElementById('paymentModal').style.display = 'none';
+    }
+
+    // 切换显示哪种支付信息
+    function togglePaymentInfo() {
+        const method = document.querySelector('input[name="pay"]:checked').value;
+        const detailsDiv = document.getElementById('paymentDetails');
+        
+        if (method === 'bank') {
+            const info = PAYMENT_INFO.bank;
+            detailsDiv.innerHTML = `
+                <div class="payment-row">
+                    <div class="payment-label">銀行名稱</div>
+                    <div class="payment-value">${info.bankName}</div>
+                </div>
+                <div class="payment-row">
+                    <div class="payment-label">戶名</div>
+                    <div class="payment-value">${info.accName}</div>
+                </div>
+                <div class="payment-row">
+                    <div class="payment-label">賬號</div>
+                    <div class="payment-value" style="color:#d63384; font-size:18px;">${info.accNum}</div>
+                </div>
+                <div style="font-size:12px; color:#999; margin-top:10px;">*轉賬時請備註您的手機號</div>
+            `;
+        } else {
+            const info = PAYMENT_INFO.fps;
+            detailsDiv.innerHTML = `
+                <div class="payment-row" style="text-align:center;">
+                    <!-- 这里显示二维码图片 -->
+                    <img src="${info.qrCodeImage}" class="qr-image" alt="FPS QR Code">
+                    
+                    <div class="payment-label">FPS ID / 手機號</div>
+                    <div class="payment-value" style="color:#d63384;">${info.identifier}</div>
+                </div>
+                <div style="font-size:12px; color:#999; margin-top:10px; text-align:center;">${info.note}</div>
+            `;
+        }
+    }
+</script>
+
+</body>
+</html>
